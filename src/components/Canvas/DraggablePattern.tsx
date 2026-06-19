@@ -15,7 +15,14 @@ interface DraggablePatternProps {
   viewBoxWidth?: number;
 }
 
-const PATTERN_SIZE = 60;
+const PATTERN_SIZE = 55;
+
+const PATTERN_DIMENSIONS = {
+  yuanbao: { width: 1.5, height: 1, offsetX: 0.75, offsetY: 0.5 },
+  taiji: { width: 1, height: 1, offsetX: 0.5, offsetY: 0.5 },
+  flame: { width: 0.8, height: 1, offsetX: 0.4, offsetY: 0.5 },
+  bat: { width: 1.5, height: 1, offsetX: 0.75, offsetY: 0.5 },
+};
 
 export default function DraggablePattern({
   pattern,
@@ -29,6 +36,8 @@ export default function DraggablePattern({
   const [isResizing, setIsResizing] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0, patternX: 0, patternY: 0 });
   const resizeStartRef = useRef({ distance: 0, scale: 0 });
+
+  const dimensions = PATTERN_DIMENSIONS[pattern.type];
 
   const renderPattern = () => {
     switch (pattern.type) {
@@ -160,6 +169,10 @@ export default function DraggablePattern({
     }
   };
 
+  const displayWidth = PATTERN_SIZE * dimensions.width;
+  const displayHeight = PATTERN_SIZE * dimensions.height;
+  const offsetX = displayWidth * dimensions.offsetX;
+  const offsetY = displayHeight * dimensions.offsetY;
   const scaledSize = PATTERN_SIZE * pattern.scale;
   const halfSize = scaledSize / 2;
 
@@ -171,17 +184,17 @@ export default function DraggablePattern({
       onTouchStart={handleTouchStart}
       style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
     >
-      <g transform="translate(-30, -30)">
+      <g transform={`translate(${-offsetX}, ${-offsetY})`}>
         {renderPattern()}
       </g>
 
       {isSelected && (
-        <g transform={`translate(${-halfSize / pattern.scale}, ${-halfSize / pattern.scale})`}>
+        <g transform={`translate(${-displayWidth / 2}, ${-displayHeight / 2})`}>
           <rect
             x="0"
             y="0"
-            width={PATTERN_SIZE}
-            height={PATTERN_SIZE}
+            width={displayWidth}
+            height={displayHeight}
             fill="none"
             stroke="#C8102E"
             strokeWidth="2"
@@ -189,8 +202,8 @@ export default function DraggablePattern({
           />
           
           <circle
-            cx={PATTERN_SIZE}
-            cy={PATTERN_SIZE}
+            cx={displayWidth}
+            cy={displayHeight}
             r="8"
             fill="#FFFFFF"
             stroke="#C8102E"
@@ -200,8 +213,8 @@ export default function DraggablePattern({
             onTouchStart={handleResizeTouchStart}
           />
           <text
-            x={PATTERN_SIZE}
-            y={PATTERN_SIZE + 4}
+            x={displayWidth}
+            y={displayHeight + 4}
             textAnchor="middle"
             fontSize="10"
             fill="#C8102E"
@@ -211,7 +224,7 @@ export default function DraggablePattern({
           </text>
 
           <g
-            transform={`translate(${PATTERN_SIZE - 2}, -2)`}
+            transform={`translate(${displayWidth - 2}, -2)`}
             style={{ cursor: 'pointer' }}
             onClick={(e) => {
               e.stopPropagation();
