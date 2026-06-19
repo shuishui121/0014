@@ -1,18 +1,66 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import ToolPanel from '@/components/Editor/ToolPanel';
 import FaceCanvas, { FaceCanvasRef } from '@/components/Canvas/FaceCanvas';
 import { useFaceStore } from '@/store/useFaceStore';
 import { getRoleTemplate } from '@/data/roleTemplates';
 import { exportAsSVG, exportAsPNG, generatePrintPage } from '@/utils/exportUtils';
-import { Menu, X, Info } from 'lucide-react';
+import { parseShareLinkFromHash, clearShareHash } from '@/utils/communityUtils';
+import ShareDialog from '@/components/Community/ShareDialog';
+import PublishDialog from '@/components/Community/PublishDialog';
+import { Menu, X, Info, XCircle, User } from 'lucide-react';
 
 export default function Home() {
+  const navigate = useNavigate();
   const canvasRef = useRef<FaceCanvasRef>(null);
-  const { roleType, colorSchemeId, regions, patterns, characterName, updatePattern, removePattern } = useFaceStore();
+  const {
+    roleType,
+    colorSchemeId,
+    regions,
+    patterns,
+    characterName,
+    updatePattern,
+    removePattern,
+    copiedFromWork,
+    clearCopiedFrom,
+    initCommunity,
+    publishWork,
+    generateShareLinkForCurrent,
+    importFromShareConfig,
+  } = useFaceStore();
+
   const [showMobilePanel, setShowMobilePanel] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareLink, setShareLink] = useState('');
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [toast, setToast] = useState<{ type: 'success' | 'info'; message: string } | null>(null);
 
   const roleTemplate = getRoleTemplate(roleType);
+
+  useEffect(() => {
+    initCommunity();
+  }, [initCommunity]);
+
+  useEffect(() => {
+    const config = parseShareLinkFromHash();
+    if (config) {
+      importFromShareConfig(config);
+      clearShareHash();
+      setToast({
+        type: 'success',
+        message: config.author
+          ? `已导入 ${config.author} 的作品「${config.characterName}」`
+          : `已导入作品「${config.characterName}」`,
+      });
+      setTimeout(() => setToast(null), 4000);
+    }
+  }, [importFromShareConfig]);
+
+  const showToast = (type: 'success' | 'info', message: string) => {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const handleExportSVG = () => {
     const svgElement = canvasRef.current?.getSvgElement();
@@ -45,6 +93,30 @@ export default function Home() {
     }
   };
 
+  const handlePublish = () => {
+    setPublishOpen(true);
+  };
+
+  const handlePublishConfirm = (description: string) => {
+    const svgElement = canvasRef.current?.getSvgElement() || null;
+    const result = publishWork({ description, svgElement });
+    setPublishOpen(false);
+    if (result) {
+      showToast('success', '作品发布成功！快去广场看看吧~');
+    }
+  };
+
+  const handleShare = () => {
+    const svgElement = canvasRef.current?.getSvgElement() || null;
+    const link = generateShareLinkForCurrent(svgElement);
+    setShareLink(link);
+    setShareOpen(true);
+  };
+
+  const handleGoCommunity = () => {
+    navigate('/community');
+  };
+
   return (
     <div className="h-screen w-screen flex flex-col bg-gradient-to-br from-amber-50 via-red-50 to-orange-50 overflow-hidden">
       <header className="flex-shrink-0 h-14 bg-white/80 backdrop-blur-sm border-b border-red-100 flex items-center justify-between px-4 z-20">
@@ -62,8 +134,19 @@ export default function Home() {
             </h1>
           </div>
         </div>
-        
+
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleGoCommunity}
+            className="
+              hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium
+              bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white
+              hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 transition-all shadow-sm
+            "
+          >
+            <span>🎨</span>
+            作品广场
+          </button>
           <div className="hidden sm:flex items-center gap-2 text-sm text-gray-600">
             <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
               {roleTemplate.name}
@@ -80,6 +163,25 @@ export default function Home() {
         </div>
       </header>
 
+      {copiedFromWork && (
+        <div className="flex-shrink-0 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white px-4 py-2 flex items-center justify-between gap-3 shadow-md z-10">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <User size={16} className="flex-shrink-0" />
+            <span className="text-sm truncate">
+              临摹自 <span className="font-bold">{copiedFromWork.author}</span> 的作品
+              「<span className="font-bold">{copiedFromWork.characterName}</span>」，
+              可以继续修改哦~
+            </span>
+          </div>
+          <button
+            onClick={clearCopiedFrom}
+            className="flex-shrink-0 p-1 hover:bg-white/20 rounded-lg transition-colors"
+          >
+            <XCircle size={18} />
+          </button>
+        </div>
+      )}
+
       <div className="flex-1 flex overflow-hidden relative">
         <aside
           className={`
@@ -95,6 +197,9 @@ export default function Home() {
             onExportSVG={handleExportSVG}
             onExportPNG={handleExportPNG}
             onPrint={handlePrint}
+            onPublish={handlePublish}
+            onShare={handleShare}
+            onGoCommunity={handleGoCommunity}
           />
         </aside>
 
@@ -137,6 +242,23 @@ export default function Home() {
         </main>
       </div>
 
+      {toast && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 animate-pulse">
+          <div
+            className={`
+              px-5 py-3 rounded-full shadow-lg text-sm font-medium flex items-center gap-2
+              ${toast.type === 'success'
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white'
+                : 'bg-white text-gray-700 border border-gray-200'
+              }
+            `}
+          >
+            {toast.type === 'success' && <span>✅</span>}
+            {toast.message}
+          </div>
+        </div>
+      )}
+
       {showInfo && (
         <div
           className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
@@ -172,7 +294,16 @@ export default function Home() {
                   <p className="text-xs text-gray-500">勇猛彪悍</p>
                 </div>
               </div>
-              <p className="text-xs text-gray-400">
+              <div className="pt-2 border-t border-gray-100">
+                <p className="text-xs text-gray-500 font-medium mb-2">🎨 新增功能：作品广场</p>
+                <ul className="text-xs text-gray-500 space-y-1 list-disc list-inside">
+                  <li>创作完成后可以发布到作品广场</li>
+                  <li>浏览其他小朋友的作品，点赞评论</li>
+                  <li>临摹喜欢的作品继续修改</li>
+                  <li>生成分享链接发给朋友</li>
+                </ul>
+              </div>
+              <p className="text-xs text-gray-400 pt-2">
                 提示：三步即可完成创作，先选行当，再选经典脸谱，最后自定义调整颜色或添加纹样。
               </p>
             </div>
@@ -185,6 +316,20 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        shareLink={shareLink}
+        characterName={characterName}
+      />
+
+      <PublishDialog
+        open={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        characterName={characterName}
+        onConfirm={handlePublishConfirm}
+      />
     </div>
   );
 }

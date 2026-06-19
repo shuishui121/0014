@@ -12,9 +12,19 @@ interface ToolPanelProps {
   onExportSVG: () => void;
   onExportPNG: () => void;
   onPrint: () => void;
+  onPublish: () => void;
+  onShare: () => void;
+  onGoCommunity: () => void;
 }
 
-export default function ToolPanel({ onExportSVG, onExportPNG, onPrint }: ToolPanelProps) {
+export default function ToolPanel({
+  onExportSVG,
+  onExportPNG,
+  onPrint,
+  onPublish,
+  onShare,
+  onGoCommunity,
+}: ToolPanelProps) {
   const {
     roleType,
     colorSchemeId,
@@ -94,7 +104,7 @@ export default function ToolPanel({ onExportSVG, onExportPNG, onPrint }: ToolPan
             <ChevronDown size={18} className="text-gray-400" />
           )}
         </button>
-        
+
         {colorSectionOpen && (
           <div className="mt-3">
             <RegionColorPicker regions={regions} onChange={handleRegionChange} />
@@ -117,7 +127,7 @@ export default function ToolPanel({ onExportSVG, onExportPNG, onPrint }: ToolPan
             <ChevronDown size={18} className="text-gray-400" />
           )}
         </button>
-        
+
         {patternSectionOpen && (
           <div className="mt-3">
             <PatternLibrary onAddPattern={handleAddPattern} />
@@ -131,6 +141,9 @@ export default function ToolPanel({ onExportSVG, onExportPNG, onPrint }: ToolPan
           onExportPNG={onExportPNG}
           onPrint={onPrint}
           onReset={resetFace}
+          onPublish={onPublish}
+          onShare={onShare}
+          onGoCommunity={onGoCommunity}
         />
       </div>
     </div>

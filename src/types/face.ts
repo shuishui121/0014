@@ -46,3 +46,34 @@ export interface FaceState {
   characterName: string;
   roleDescription: string;
 }
+
+export interface Comment {
+  id: string;
+  author: string;
+  content: string;
+  createdAt: number;
+}
+
+export interface Work {
+  id: string;
+  author: string;
+  characterName: string;
+  roleType: RoleType;
+  regions: FaceRegionColors;
+  patterns: PatternItem[];
+  likes: string[];
+  comments: Comment[];
+  createdAt: number;
+  description?: string;
+  previewDataUrl?: string;
+}
+
+export type SortType = 'latest' | 'hottest';
+
+export interface ShareConfig {
+  roleType: RoleType;
+  regions: FaceRegionColors;
+  patterns: PatternItem[];
+  characterName: string;
+  author?: string;
+}
